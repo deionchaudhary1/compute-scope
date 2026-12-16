@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ComputeScope · Capacity planner</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="engine.js"></script>
+    <script defer src="helios-data.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <b
+          ><svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true">
+            <path
+              fill="#80ecdf"
+              d="M1 28V15l8-4v17zm11 0V9l8-4v23zm11 0V4l8-4v28z"
+            /></svg
+          >ComputeScope</b
+        ><span>Lab infrastructure</span>
+      </div>
+    </header>
+    <main>
+      <div class="row">
+        <h1>Capacity planner</h1>
+        <button id="export">Export report ↓</button>
+      </div>
+      <div class="layout">
+        <aside>
+          <h2>Workload</h2>
+          <label class="stack"
+            >Example trace<select id="trace">
+              <option value="">Synthetic workday</option>
+            </select></label
+          >
+          <strong id="source"></strong>
+          <p id="volume"></p>
+          <button id="choose">Import job history</button>
+          <input type="file" id="file" hidden />
+          <button id="reset" hidden>Use demo</button>
+          <details>
+            <summary>File formats</summary>
+            <p>
+              Use CSV with submit,minutes,gpus and optional start. Times are in
+              minutes. Or import pipe-delimited Slurm data with Submit, Start,
+              ElapsedRaw and AllocTRES. Use one row per GPU job.
+            </p>
+            <a href="sample.csv" download>Example CSV</a>
+          </details>
+          <div role="alert" id="error"></div>
+          <form id="settings">
+            <h2>Capacity</h2>
+            <div id="capacity"></div>
+            <label class="stack"
+              >Queue policy<select id="policy">
+                <option value="fifo">First in, first out</option>
+                <option value="backfill">Reservation backfill</option>
+              </select></label
+            >
+            <label
+              >Cloud startup (min)<input
+                id="startup"
+                type="number"
+                min="0"
+                max="100000"
+                step="1"
+                value="5"
+                required
+            /></label>
+            <p id="policy-note"></p>
+            <h2>Cost assumptions</h2>
+            <div id="cost"></div>
+          </form>
+        </aside>
+        <section id="result" aria-live="polite">
+          <div class="summary">
+            <small id="verdict">Lowest cost within target</small>
+            <h2 id="pick"></h2>
+            <div id="rationale"></div>
+          </div>
+          <div class="stats" id="stats"></div>
+          <div id="validation"></div>
+          <details class="block" id="evidence">
+            <summary>
+              Helios study · 48,606 jobs across 9 virtual clusters
+            </summary>
+            <p>
+              May through July 2020 warm up the queues. The table scores 15,707
+              August arrivals. Values are mean absolute errors in minutes. Lower
+              is better.
+            </p>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cluster</th>
+                    <th>Scored</th>
+                    <th>FIFO</th>
+                    <th>Backfill</th>
+                    <th>Zero wait</th>
+                  </tr>
+                </thead>
+                <tbody id="reference"></tbody>
+              </table>
+            </div>
+            <p>
+              Backfill reduced error relative to FIFO. Predicting zero wait had
+              the smallest overall error. Use the scenarios to explore
+              assumptions. Measured runtimes are known in hindsight.
+            </p>
+            <a href="https://github.com/S-Lab-System-Group/HeliosData"
+              >SenseTime Helios</a
+            >
+            · Filtered and converted under
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+          </details>
+          <div class="block">
+            <h2>Queue time by scenario</h2>
+            <p>95th percentile in minutes · Shorter is better</p>
+            <div id="chart"></div>
+          </div>
+          <div class="block">
+            <h2>Cost comparison</h2>
+            <p>
+              Estimated total across all repeats. Hours and utilization are per
+              replay.
+            </p>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Scenario</th>
+                    <th>Local use</th>
+                    <th>Rented GPU-h</th>
+                    <th>Cost</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+          </div>
+          <details>
+            <summary>How estimates work</summary>
+            <p>
+              FIFO runs jobs in order on identical GPUs. Backfill lets up to 32
+              waiting jobs at a time compete for unused GPUs if they finish
+              before the oldest job's reserved start. Rental sends an entire job
+              to unlimited cloud capacity when it cannot start immediately, with
+              a configurable startup delay billed at zero. Each repeat starts
+              empty. Cost includes added hardware once, local GPU-hours at the
+              operating rate and rented GPU-hours at the cloud rate. Existing
+              hardware, idle power, transfer costs and scheduling policies are
+              excluded.
+            </p>
+          </details>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+local/
+__pycache__/
+.DS_Store
+*.zip
+plans/
+changes/
+.env
+.env.*

@@ -1,0 +1,220 @@
+{
+  "source": "https://github.com/S-Lab-System-Group/HeliosData",
+  "sha256": "3d22a5f6c0ae669e2fcbfe4200fa9c48664507bc397c677bad8f085222c032ac",
+  "period": "May–August 2020 (August submissions scored)",
+  "units": "minutes",
+  "excluded": {
+    "varying_or_zero_capacity": 83229,
+    "invalid_or_cpu": 32929
+  },
+  "jobs": 48606,
+  "comparison": {
+    "fifo": {
+      "count": 15707,
+      "observedP95": 10.183333333333334,
+      "predictedP95": 514.9166666666666,
+      "mae": 61.06557691899652,
+      "zeroMae": 13.875549118227486,
+      "bias": 50.92766600878613
+    },
+    "backfill": {
+      "count": 15707,
+      "observedP95": 10.183333333333334,
+      "predictedP95": 76.78333333333333,
+      "mae": 19.371313214914743,
+      "zeroMae": 13.875549118227486,
+      "bias": 8.228451221323908
+    }
+  },
+  "rows": [
+    {
+      "vc": "vc8Gr",
+      "capacity": 48,
+      "total": 5166,
+      "fifo": {
+        "count": 2036,
+        "observedP95": 11.266666666666667,
+        "predictedP95": 47.61666666666667,
+        "mae": 29.056597904387697,
+        "zeroMae": 6.653601833660773,
+        "bias": 22.791388343156523
+      },
+      "backfill": {
+        "count": 2036,
+        "observedP95": 11.266666666666667,
+        "predictedP95": 11.283333333333333,
+        "mae": 4.195014734774066,
+        "zeroMae": 6.653601833660773,
+        "bias": -2.1074246889325483
+      }
+    },
+    {
+      "vc": "vcEwI",
+      "capacity": 72,
+      "total": 12750,
+      "fifo": {
+        "count": 6878,
+        "observedP95": 0,
+        "predictedP95": 539.5166666666667,
+        "mae": 61.500789958321306,
+        "zeroMae": 4.29005282543375,
+        "bias": 54.75237472133384
+      },
+      "backfill": {
+        "count": 6878,
+        "observedP95": 0,
+        "predictedP95": 0.13333333333333333,
+        "mae": 7.238518949306965,
+        "zeroMae": 4.29005282543375,
+        "bias": 0.3343462246777138
+      }
+    },
+    {
+      "vc": "vcHvQ",
+      "capacity": 64,
+      "total": 6647,
+      "fifo": {
+        "count": 1300,
+        "observedP95": 10.133333333333333,
+        "predictedP95": 461.8666666666667,
+        "mae": 81.27911538461524,
+        "zeroMae": 8.168782051282053,
+        "bias": 78.83634615384602
+      },
+      "backfill": {
+        "count": 1300,
+        "observedP95": 10.133333333333333,
+        "predictedP95": 213.38333333333333,
+        "mae": 50.56656410256411,
+        "zeroMae": 8.168782051282053,
+        "bias": 47.3591282051282
+      }
+    },
+    {
+      "vc": "vcJLV",
+      "capacity": 16,
+      "total": 2628,
+      "fifo": {
+        "count": 606,
+        "observedP95": 4.9,
+        "predictedP95": 1088.15,
+        "mae": 141.31262376237623,
+        "zeroMae": 36.47079207920791,
+        "bias": 95.97588008800892
+      },
+      "backfill": {
+        "count": 606,
+        "observedP95": 4.9,
+        "predictedP95": 217.26666666666668,
+        "mae": 45.10863586358635,
+        "zeroMae": 36.47079207920791,
+        "bias": -1.0181518151815183
+      }
+    },
+    {
+      "vc": "vcKrE",
+      "capacity": 32,
+      "total": 3488,
+      "fifo": {
+        "count": 298,
+        "observedP95": 262.2,
+        "predictedP95": 395.78333333333336,
+        "mae": 66.5559284116331,
+        "zeroMae": 109.37913870246084,
+        "bias": 25.911633109619714
+      },
+      "backfill": {
+        "count": 298,
+        "observedP95": 262.2,
+        "predictedP95": 395.78333333333336,
+        "mae": 66.40838926174496,
+        "zeroMae": 109.37913870246084,
+        "bias": 25.764093959731554
+      }
+    },
+    {
+      "vc": "vcLTP",
+      "capacity": 64,
+      "total": 2408,
+      "fifo": {
+        "count": 890,
+        "observedP95": 76.91666666666667,
+        "predictedP95": 120.63333333333334,
+        "mae": 3.401685393258427,
+        "zeroMae": 17.466385767790268,
+        "bias": 2.27689138576779
+      },
+      "backfill": {
+        "count": 890,
+        "observedP95": 76.91666666666667,
+        "predictedP95": 120.45,
+        "mae": 3.3214981273408237,
+        "zeroMae": 17.466385767790268,
+        "bias": 2.0366666666666653
+      }
+    },
+    {
+      "vc": "vcWoR",
+      "capacity": 64,
+      "total": 14188,
+      "fifo": {
+        "count": 3205,
+        "observedP95": 184.73333333333332,
+        "predictedP95": 621.5166666666667,
+        "mae": 81.9707072282891,
+        "zeroMae": 28.703733749349944,
+        "bias": 64.47855954238179
+      },
+      "backfill": {
+        "count": 3205,
+        "observedP95": 184.73333333333332,
+        "predictedP95": 348.56666666666666,
+        "mae": 40.561518460738455,
+        "zeroMae": 28.703733749349944,
+        "bias": 19.00621944877787
+      }
+    },
+    {
+      "vc": "vcefl",
+      "capacity": 80,
+      "total": 917,
+      "fifo": {
+        "count": 332,
+        "observedP95": 1.8333333333333333,
+        "predictedP95": 0.6833333333333333,
+        "mae": 0.3545682730923693,
+        "zeroMae": 5.536244979919679,
+        "bias": -0.3545682730923696
+      },
+      "backfill": {
+        "count": 332,
+        "observedP95": 1.8333333333333333,
+        "predictedP95": 0.6833333333333333,
+        "mae": 0.3545682730923693,
+        "zeroMae": 5.536244979919679,
+        "bias": -0.3545682730923696
+      }
+    },
+    {
+      "vc": "vcgkz",
+      "capacity": 8,
+      "total": 414,
+      "fifo": {
+        "count": 162,
+        "observedP95": 0,
+        "predictedP95": 0,
+        "mae": 0.01265432098765432,
+        "zeroMae": 1.2052469135802468,
+        "bias": -0.012654320987654177
+      },
+      "backfill": {
+        "count": 162,
+        "observedP95": 0,
+        "predictedP95": 0,
+        "mae": 0.01265432098765432,
+        "zeroMae": 1.2052469135802468,
+        "bias": -0.012654320987654177
+      }
+    }
+  ]
+}
