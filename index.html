@@ -57,6 +57,9 @@
               >Queue policy<select id="policy">
                 <option value="fifo">First in, first out</option>
                 <option value="backfill">Reservation backfill</option>
+                <option value="fit">Oldest fitting job</option>
+                <option value="shortest">Shortest first · hindsight</option>
+                <option value="learned">Shortest first · estimated</option>
               </select></label
             >
             <label
@@ -99,6 +102,9 @@
                     <th>Scored</th>
                     <th>FIFO</th>
                     <th>Backfill</th>
+                    <th>Oldest fit</th>
+                    <th>Shortest</th>
+                    <th>Estimated</th>
                     <th>Zero wait</th>
                   </tr>
                 </thead>
@@ -108,7 +114,8 @@
             <p>
               Backfill reduced error relative to FIFO. Predicting zero wait had
               the smallest overall error. Use the scenarios to explore
-              assumptions. Measured runtimes are known in hindsight.
+              assumptions. Backfill and shortest first use exact historical
+              runtimes. Estimated uses only jobs completed in the replay.
             </p>
             <a href="https://github.com/S-Lab-System-Group/HeliosData"
               >SenseTime Helios</a
@@ -132,6 +139,7 @@
                 <thead>
                   <tr>
                     <th>Scenario</th>
+                    <th>p99 min</th>
                     <th>Local use</th>
                     <th>Rented GPU-h</th>
                     <th>Cost</th>
@@ -146,12 +154,14 @@
             <p>
               FIFO runs jobs in order on identical GPUs. Backfill lets up to 32
               waiting jobs at a time compete for unused GPUs if they finish
-              before the oldest job's reserved start. Rental sends an entire job
+              before the oldest job's reserved start. The other three policies
+              choose among the first 33 queued jobs, with at most 32 overtakes
+              per queue head. Rental sends an entire job
               to unlimited cloud capacity when it cannot start immediately, with
               a configurable startup delay billed at zero. Each repeat starts
               empty. Cost includes added hardware once, local GPU-hours at the
               operating rate and rented GPU-hours at the cloud rate. Existing
-              hardware, idle power, transfer costs and scheduling policies are
+              hardware, idle power, transfer costs and administrative overhead are
               excluded.
             </p>
           </details>

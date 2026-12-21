@@ -117,9 +117,32 @@ const Engine = (() => {
       utilization: (hours * 60) / (capacity * finish),
     };
   }
-  // Protect the oldest waiting job. Only fill gaps with jobs that finish
-  // before its reserved start. Durations are assumed known during replay.
   function backfill(jobs, capacity, lookahead = 32) {
+    return dispatch(jobs, capacity, "backfill", lookahead);
+  }
+
+  // Each replay trains its own online estimates using simulated completions.
+  // A class is the GPU count requested. Unseen classes use the pooled mean.
+  function dispatch(jobs, capacity, policy, lookahead = 32) {
+    if (policy === "fifo") return replay(jobs, capacity);
+    if (!["backfill", "fit", "shortest", "learned"].includes(policy))
+      throw Error("Unknown queue policy");
+    if (!Number.isInteger(lookahead) || lookahead < 0)
+      throw Error("Lookahead must be a nonnegative integer");
+    const history = new Map();
+    let completed = 0, mean = 0;
+    function observe(job) {
+      mean += (job.minutes - mean) / ++completed;
+      const group = history.get(job.gpus) ?? { count: 0, mean: 0 };
+      group.mean += (job.minutes - group.mean) / ++group.count;
+      history.set(job.gpus, group);
+    }
+    function rank(job) {
+      if (policy === "shortest") return job.minutes;
+      if (policy === "learned") return history.get(job.gpus)?.mean ?? mean;
+      return 0;
+    }
+
     if (jobs.some((j) => j.gpus > capacity)) return null;
     const active = [],
       waits = new Array(jobs.length),
@@ -129,7 +152,8 @@ const Engine = (() => {
       free = capacity,
       finish = 0,
       hours = 0,
-      filled = 0;
+      filled = 0,
+      bypasses = 0;
     function start(index) {
       const job = jobs[index],
         end = now + job.minutes;
@@ -144,7 +168,7 @@ const Engine = (() => {
         if (active[mid].end <= end) lo = mid + 1;
         else hi = mid;
       }
-      active.splice(lo, 0, { end, gpus: job.gpus });
+      active.splice(lo, 0, { end, gpus: job.gpus, index });
     }
     // Keep just the first lookahead+1 unscheduled jobs in the buffer.
     while (next < jobs.length || pending.length) {
@@ -152,7 +176,38 @@ const Engine = (() => {
         pending.push(next++);
       const head = jobs[pending[0]];
       now = Math.max(now, head.submit);
-      while (active.length && active[0].end <= now) free += active.shift().gpus;
+      while (active.length && active[0].end <= now) {
+        const done = active.shift();
+        free += done.gpus;
+        if (policy === "learned") observe(jobs[done.index]);
+      }
+      if (policy !== "backfill") {
+        // Limit head-of-line overtaking even when shorter jobs keep arriving.
+        let best = -1, score = Infinity;
+        const window = bypasses >= lookahead ? 1 : pending.length;
+        let wake = active[0]?.end ?? Infinity;
+        for (let i = 0; i < window; i++) {
+          const job = jobs[pending[i]];
+          if (job.submit > now) {
+            wake = Math.min(wake, job.submit);
+            break;
+          }
+          if (job.gpus > free) continue;
+          const priority = rank(job);
+          if (priority < score) {
+            best = i;
+            score = priority;
+            if (policy === "fit") break;
+          }
+        }
+        if (best === -1) {
+          now = wake;
+        } else {
+          bypasses = best === 0 ? 0 : bypasses + 1;
+          start(pending.splice(best, 1)[0]);
+        }
+        continue;
+      }
       if (free >= head.gpus) {
         start(pending.shift());
         continue;
@@ -232,9 +287,7 @@ const Engine = (() => {
       const added = cloud ? 0 : n;
       const result = cloud
         ? replay(input, a.current, true, (a.startup ?? 0) * scale)
-        : a.policy === "backfill"
-          ? backfill(input, a.current + added)
-          : replay(input, a.current + added);
+        : dispatch(input, a.current + added, a.policy ?? "fifo");
       const label = cloud
         ? "Rent overflow"
         : n
@@ -257,6 +310,7 @@ const Engine = (() => {
         label,
         feasible: true,
         p95,
+        p99: percentile(waits, 0.99),
         finish,
         hours,
         rented,
@@ -273,6 +327,6 @@ const Engine = (() => {
       .sort((a, b) => a.cost - b.cost || a.p95 - b.p95)[0];
     return { options, winner };
   }
-  return { parse, replay, backfill, diagnostics, percentile, compare };
+  return { parse, replay, backfill, dispatch, diagnostics, percentile, compare };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

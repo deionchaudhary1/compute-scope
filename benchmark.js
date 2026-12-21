@@ -1,7 +1,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const { replay, backfill, diagnostics } = require("./engine");
+const { dispatch, diagnostics, percentile } = require("./engine");
 const demoPath = path.join(__dirname, "helios-data.js");
 function inputs() {
   if (process.argv.includes("--archive") || process.argv.includes("--write"))
@@ -19,9 +19,12 @@ function inputs() {
   };
 }
 const data = inputs();
-const methods = { fifo: replay, backfill };
-const all = [],
-  pred = { fifo: [], backfill: [] };
+const methods = ["fifo", "backfill", "fit", "shortest", "learned"];
+const all = [], pred = Object.fromEntries(methods.map(key => [key, []]));
+function score(jobs, waits) {
+  return { ...diagnostics(jobs, waits), predictedP99: percentile(waits, 0.99),
+    maxWait: percentile(waits, 1) };
+}
 let volume = 0;
 const rows = [];
 for (const { vc, capacity, jobs } of data.clusters) {
@@ -38,17 +41,17 @@ for (const { vc, capacity, jobs } of data.clusters) {
   all.push(...test);
   volume += trace.length;
   const row = { vc, capacity, total: trace.length };
-  for (const [key, run] of Object.entries(methods)) {
-    const result = run(trace, capacity);
+  for (const key of methods) {
+    const result = dispatch(trace, capacity, key);
     const waits = result.waits.slice(start).map((w) => w / 60);
-    row[key] = diagnostics(test, waits);
+    row[key] = score(test, waits);
     pred[key].push(...waits);
   }
   rows.push(row);
 }
 const comparison = {};
 for (const key of Object.keys(pred))
-  comparison[key] = diagnostics(all, pred[key]);
+  comparison[key] = score(all, pred[key]);
 const summary = {
   source: "https://github.com/S-Lab-System-Group/HeliosData",
   sha256: data.archive_sha256,

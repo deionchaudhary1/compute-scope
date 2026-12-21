@@ -8,13 +8,16 @@ ComputeScope compares buying GPUs, changing queue policy and renting overflow ca
 
 I replayed 48,606 GPU jobs across nine constant-capacity virtual clusters in [SenseTime Helios](https://github.com/S-Lab-System-Group/HeliosData). May through July initialize each queue. The final 15,707 August arrivals yielded these pooled results in minutes.
 
-| Method | Mean absolute wait error | Simulated p95 wait |
-|---|---:|---:|
-| First in, first out | 61.07 | 514.92 |
-| Reservation backfill | 19.37 | 76.78 |
-| Predict zero for every job | 13.88 | 0 |
+| Method | Mean absolute wait error | Simulated p95 wait | Simulated p99 wait |
+|---|---:|---:|---:|
+| First in, first out | 61.07 | 514.92 | 936.77 |
+| Reservation backfill | 19.37 | 76.78 | 592.40 |
+| Oldest fitting job | 26.26 | 252.67 | 603.73 |
+| Shortest first, exact runtime | 26.78 | 146.95 | 566.03 |
+| Shortest first, estimated runtime | 26.51 | 217.17 | 575.87 |
+| Predict zero for every job | 13.88 | 0 | 0 |
 
-The actual p95 was **10.18 minutes**. Backfill substantially improved on FIFO, yet both overpredicted the tail and lost to a zero-wait baseline on average absolute error. Cluster behavior varies. In vc8Gr, backfill estimated a p95 of 11.28 minutes against 11.27 observed. In vcHvQ, it estimated 213.38 against 10.13. Use this as a scenario simulator. Hardware purchasing decisions need local validation.
+The actual p95 was **10.18 minutes**. Backfill substantially improved on FIFO, yet all five policies overpredicted the tail and lost to a zero-wait baseline on average absolute error. Cluster behavior varies. In vc8Gr, backfill estimated a p95 of 11.28 minutes against 11.27 observed. In vcHvQ, it estimated 213.38 against 10.13. Use this as a scenario simulator. Hardware purchasing decisions need local validation.
 
 Select a Venus trace to explore it, then change the queue policy and open the study table. The live panel scores the entire selected trace at the configured capacity. The fixed study scores August only at recorded capacity. The example costs are editable placeholders.
 
@@ -28,6 +31,24 @@ node benchmark.js
 [Raw results](results.json) · [Original archive, CC BY 4.0 attribution and reproduction](DATA.md)
 
 The demo replays a synthetic 48-job workday. Change the wait target or rental rate and observe when buying another GPU becomes cheaper. Each repeat represents another complete, independent replay. Set repeats to match the number of times the workload is expected over the purchase horizon. All initial prices are illustrative.
+
+## Scheduling tradeoffs
+
+Oldest fit, shortest first and estimated shortest first consider the first 33 queued jobs that have arrived. Each queue head can be bypassed at most 32 times before it gets the next reservation. Ties preserve arrival order. Backfill and exact shortest first use hindsight. Estimated shortest first learns a running mean for each requested GPU count from jobs completed so far in that simulation. Unseen counts use the overall mean. Before any completions, all estimates tie. Estimates reset between replays. Recorded waits only enter scoring.
+
+### Million-job stress test
+
+Run `node stress.js` for a seeded synthetic queue on 64 GPUs. It checks all five engine runs for complete, nonnegative waits, GPU-time conservation and utilization bounds. Smaller randomized tests also sweep every start and finish for capacity violations. The dashboard retains its 20,000-row upload limit.
+
+| Policy | Mean wait (min) | Worst wait (min) |
+|---|---:|---:|
+| FIFO | 13.26 | 174 |
+| Backfill | 11.70 | 167 |
+| Oldest fit | 6.26 | 205 |
+| Shortest, exact | 4.57 | 803 |
+| Shortest, estimated | 6.78 | 347 |
+
+On this one generated workload, selecting the shortest jobs minimized mean wait but left the longest-waiting job in queue for 803 minutes. The limit on overtaking applies once a job reaches the head. Jobs deeper in the queue can wait much longer. Synthetic arrivals, runtimes and GPU counts are independent, so the online estimator has little signal here. These are simulated waits, separate from the historical prediction errors above.
 
 ## Import a workload
 
@@ -43,7 +64,7 @@ Keep the header and filter out non-GPU jobs. AllocTRES must include gres/gpu=N. 
 
 ## Interpretation
 
-The FIFO simulator uses a min-heap of finish times. The backfill simulator maintains a sorted list of active releases and reserves the earliest possible start of the oldest waiting job. It checks up to 32 later jobs at a time, admitting ones that fit idle GPUs and finish by that reservation. These choices can change later job ordering, so adding capacity does not guarantee lower p95. Both policies assume identical GPUs.
+The FIFO simulator uses a min-heap of finish times. The backfill simulator maintains a sorted list of active releases and reserves the earliest possible start of the oldest waiting job. It checks up to 32 later jobs at a time, admitting ones that fit idle GPUs and finish by that reservation. These choices can change later job ordering, so adding capacity does not guarantee lower p95. All policies assume identical GPUs.
 
 Each replay starts empty. Local use is allocated GPU time divided by GPU capacity over the whole replay, including idle periods. This is an allocation measure, independent of processor activity. A local job that cannot fit makes that option infeasible.
 

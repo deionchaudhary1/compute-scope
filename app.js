@@ -46,6 +46,9 @@ el("reference").innerHTML = [
         r.fifo.count,
         r.fifo.mae.toFixed(2),
         r.backfill.mae.toFixed(2),
+        r.fit.mae.toFixed(2),
+        r.shortest.mae.toFixed(2),
+        r.learned.mae.toFixed(2),
         r.fifo.zeroMae.toFixed(2),
       ]
         .map((x) => "<td>" + x + "</td>")
@@ -109,10 +112,13 @@ function render() {
   a.startup = el("startup").valueAsNumber;
   const { options, winner } = Engine.compare(jobs, a);
   const fit = options[0].fit;
-  el("policy-note").textContent =
-    a.policy === "backfill"
-      ? "Uses known runtimes to fit short jobs into gaps."
-      : "A waiting job blocks all later jobs.";
+  el("policy-note").textContent = {
+    fifo: "A waiting job blocks all later jobs.",
+    backfill: "Uses known runtimes to fit short jobs into gaps.",
+    fit: "Runs the oldest job that fits without reserving a future slot.",
+    shortest: "Ranks by actual duration. A hindsight comparison only.",
+    learned: "Estimates duration from completed jobs requesting the same GPU count. Falls back to the overall mean.",
+  }[a.policy];
   el("validation").textContent = fit
     ? "Full trace · " +
       fit.count.toLocaleString() +
@@ -141,7 +147,7 @@ function render() {
         }
       : null,
     units: "USD, minutes, GPU-hours per replay, utilization fraction",
-    method: document.querySelector("#result details p").textContent,
+    method: document.querySelector("#result details:last-child p").textContent,
   };
   el("verdict").textContent = winner
     ? "Lowest modeled cost within target"
@@ -190,13 +196,15 @@ function render() {
         "</td>" +
         (o.feasible
           ? "<td>" +
+            num(o.p99) +
+            "</td><td>" +
             num(o.utilization * 100) +
             "%</td><td>" +
             num(o.rented) +
             "</td><td>" +
             money(o.cost) +
             "</td>"
-          : '<td colspan="3">Job exceeds fleet size</td>') +
+          : '<td colspan="4">Job exceeds fleet size</td>') +
         "</tr>",
     )
     .join("");

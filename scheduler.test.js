@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { replay, backfill, compare, diagnostics } = require("./engine");
+const { dispatch, replay, backfill, compare, diagnostics } = require("./engine");
 function trace(rows) {
   return rows.map(([submit, minutes, gpus]) => ({ submit, minutes, gpus }));
 }
@@ -58,22 +58,47 @@ test("seeded schedules respect arrival, capacity and GPU-time conservation", () 
       ]),
     );
     assert.deepEqual(backfill(jobs, cap, 0).waits, replay(jobs, cap).waits);
-    const r = backfill(jobs, cap);
-    const events = [];
-    jobs.forEach((j, i) => {
-      assert.ok(r.waits[i] >= 0);
-      const start = j.submit + r.waits[i];
-      events.push([start, j.gpus], [start + j.minutes, -j.gpus]);
-    });
-    let used = 0;
-    for (const [, delta] of events.sort(([a, x], [b, y]) => a - b || x - y)) {
-      used += delta;
-      assert.ok(used >= 0 && used <= cap);
+    for (const policy of ["backfill", "fit", "shortest", "learned"]) {
+      const r = dispatch(jobs, cap, policy);
+      const events = [];
+      jobs.forEach((j, i) => {
+        assert.ok(r.waits[i] >= 0);
+        const start = j.submit + r.waits[i];
+        events.push([start, j.gpus], [start + j.minutes, -j.gpus]);
+      });
+      let used = 0;
+      for (const [, delta] of events.sort(([a, x], [b, y]) => a - b || x - y)) {
+        used += delta;
+        assert.ok(used >= 0 && used <= cap);
+      }
+      assert.equal(used, 0);
+      assert.equal(
+        Math.round(r.hours * 60),
+        jobs.reduce((s, j) => s + j.gpus * j.minutes, 0),
+      );
     }
-    assert.equal(used, 0);
-    assert.equal(
-      Math.round(r.hours * 60),
-      jobs.reduce((s, j) => s + j.gpus * j.minutes, 0),
-    );
   }
+});
+
+test("dispatch honors arrivals, stable ties, oversize rejection and bounded overtaking", () => {
+  const jobs = trace([[0, 10, 1], [0, 1, 1], [0, 1, 1], [1, 1, 1]]);
+  assert.deepEqual(dispatch(jobs, 1, "shortest", 2).waits, [2, 0, 1, 11]);
+  for (const policy of ["fit", "shortest", "learned"]) {
+    assert.equal(dispatch(jobs, 0, policy), null);
+    assert.deepEqual(dispatch(jobs, 1, policy, 0).waits, replay(jobs, 1).waits);
+    assert.deepEqual(dispatch(trace([[0, 4, 1], [1, 1, 1]]), 1, policy).waits, [0, 3]);
+  }
+  assert.throws(() => dispatch(jobs, 2, "unknown"));
+});
+
+test("learned dispatch only sees completed runtimes and never recorded waits", () => {
+  // Cold start is FIFO among jobs that fit. One-GPU jobs lasted 8,
+  // two-GPU jobs lasted 2. Once both complete, prefer the two-GPU class.
+  const jobs = trace([[0, 8, 1], [0, 2, 2], [10, 1, 1], [10, 40, 2]]);
+  assert.deepEqual(dispatch(jobs, 2, "learned").waits, [0, 8, 40, 0]);
+  assert.deepEqual(dispatch(jobs.map(j => ({...j, observed: 900})), 2, "learned").waits, [0, 8, 40, 0]);
+  assert.deepEqual(dispatch(jobs, 2, "fit").waits, [0, 8, 0, 1]);
+  // A still-running 3-GPU job must not change the tie between unseen classes.
+  const running = trace([[0, 100, 3], [1, 5, 1], [1, 1, 2]]);
+  assert.deepEqual(dispatch(running, 5, "learned").waits, [0, 0, 5]);
 });
