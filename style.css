@@ -305,3 +305,11 @@ select {
     padding-top: 20px;
   }
 }
+.switch { color: #86efdf; font-size: 14px; text-align: right; }
+textarea {
+  display: block; width: 100%; margin: 6px 0 14px; resize: vertical;
+  padding: 10px; border: 1px solid #bccbdc; border-radius: 7px;
+  color: inherit; font: 14px/1.55 ui-monospace, monospace;
+}
+#run { background: #17365b; color: white; }
+#schedule td { white-space: nowrap; padding: 9px; }

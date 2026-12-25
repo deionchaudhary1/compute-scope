@@ -4,6 +4,12 @@ ComputeScope compares buying GPUs, changing queue policy and renting overflow ca
 
 ![Scenario comparison for the vc8Gr virtual cluster](preview.png)
 
+## Mixed GPU fleets
+
+Open [the placement simulator](placement.html) to compare first fit against best fit. Paste up to 256 hosts as `type,gpus` and 20,000 jobs as `submit,minutes,gpus,type`, without headers. Types are exact labels. A job can request `*` for any type. All GPUs for one job must be on the same machine. Export includes each placement, time waiting, and time spent blocked at the front despite sufficient free compatible GPUs spread across hosts.
+
+In the synthetic example, placing the first four-GPU request on the smaller H100 host keeps the eight-GPU host available. First fit strands four free devices on each H100 machine for 29 minutes. Best fit avoids that delay. Neither policy changes arrival order or assumes different runtimes by hardware type. A later job waits behind the head even when a compatible host is available. Utilization covers time zero through the last completion. This experiment is independent of the homogeneous Helios replay and does not establish a production speedup.
+
 ## How close is a simulated queue to the real one?
 
 I replayed 48,606 GPU jobs across nine constant-capacity virtual clusters in [SenseTime Helios](https://github.com/S-Lab-System-Group/HeliosData). May through July initialize each queue. The final 15,707 August arrivals yielded these pooled results in minutes.
@@ -24,7 +30,7 @@ Select a Venus trace to explore it, then change the queue policy and open the st
 Run from this directory with Node 22. No dependencies or download required.
 
 ```sh
-node --test test.js scheduler.test.js
+node --test test.js scheduler.test.js placement.test.js
 node benchmark.js
 ```
 

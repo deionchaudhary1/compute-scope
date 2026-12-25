@@ -1,0 +1,53 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {placeJobs, parsePlacement} = require("./placement");
+const hosts = parsePlacement("H100,8\nH100,4\nA100,4", ["type","gpus"]);
+const jobs = s => parsePlacement(s, ["submit","minutes","gpus","type"]);
+
+test("preserving an eight-GPU host avoids fragmentation and head blocking", () => {
+  const input = jobs("0,30,4,H100\n1,15,8,H100\n2,20,4,A100");
+  const first = placeJobs(input, hosts, "first"), best = placeJobs(input, hosts, "best");
+  assert.deepEqual(first.rows.map(r => r.wait), [0,29,28]);
+  assert.equal(first.fragmented,29);
+  assert.equal(best.fragmented,0);
+  assert.deepEqual(best.rows.map(r => r.host), [2,1,3]);
+  assert.equal(best.p95,0);
+});
+
+test("incompatible free devices never count and simultaneous releases combine", () => {
+  const r = placeJobs(jobs("0,5,6,H100\n0,5,2,H100\n1,2,8,H100\n5,1,4,*"),hosts,"first");
+  assert.equal(r.rows[2].wait,4);
+  assert.equal(r.rows[2].fragmented,0);
+  assert.equal(r.rows[3].host,2);
+});
+
+test("invalid inputs and impossible single-host requests are rejected", () => {
+  for (const s of ["0,1,9,H100","0,1,1,other","2,5,1,*\n1,1,1,*","0,0,2,A100","0,1,2,"]) {
+    assert.throws(() => placeJobs(jobs(s),hosts,"best"));
+  }
+});
+
+test("20,000 deterministic mixed jobs conserve capacity on each host", () => {
+  const input = Array.from({length:20000},(_,i)=>({
+    submit:Math.floor(i/5), minutes:1+(i*37)%23, type:["*","H100","A100"][i%3], gpus:1+i%4
+  }));
+  for (const policy of ["first","best"]) {
+    const r = placeJobs(input,hosts,policy);
+    const events = hosts.map(()=>[]);
+    for (const [i,row] of r.rows.entries()) {
+      const job = input[i], node = row.host-1;
+      assert.ok(job.type==="*" || job.type===hosts[node].type);
+      assert.ok(row.wait>=row.fragmented && row.fragmented>=0);
+      assert.ok(!i || row.start>=r.rows[i-1].start);
+      events[node].push([row.start,job.gpus],[row.end,-job.gpus]);
+    }
+    events.forEach((list,n)=>{
+      let used=0;
+      for(const [,delta] of list.sort(([a,x],[b,y])=>a-b||x-y)) {
+        used+=delta;
+        assert.ok(used>=0 && used<=hosts[n].gpus);
+      }
+      assert.equal(used,0);
+    });
+  }
+});

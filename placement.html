@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ComputeScope · GPU placement</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="placement.js"></script>
+  <script defer src="placement-ui.js"></script>
+</head>
+<body>
+<header><div><b>ComputeScope</b><a class="switch" href="index.html">Capacity planner →</a></div></header>
+<main>
+  <div class="row"><h1>Mixed GPU fleets</h1><button id="export">Export JSON</button></div>
+  <div class="layout">
+    <aside>
+      <h2>Workload</h2>
+      <p>Start with the synthetic example or paste your own rows without headers. Times are in minutes.</p>
+      <label for="hosts">Hosts · GPU type, count</label>
+      <textarea id="hosts" rows="4" spellcheck="false">H100,8
+H100,4
+A100,4</textarea>
+      <label for="jobs">Jobs · arrival, duration, GPUs, type</label>
+      <textarea id="jobs" rows="8" spellcheck="false">0,30,4,H100
+1,15,8,H100
+2,20,4,A100
+5,10,2,*
+19,12,4,H100</textarea>
+      <p>Use * for any type. Sort by arrival. Each job must fit on one host.</p>
+      <div class="row"><button id="run">Compare policies</button><button id="reset">Reset</button></div>
+      <div id="error" role="alert"></div>
+    </aside>
+    <section id="result" aria-live="polite">
+      <div class="summary">
+        <small>Queue fragmentation</small>
+        <h2 id="pick"></h2>
+        <div id="rationale">Minutes when the head job had enough free GPUs of a compatible type across hosts, but could not fit on one.</div>
+      </div>
+      <div class="block">
+        <h2>Placement comparison</h2>
+        <p>First fit chooses the first eligible host in list order. Best fit chooses the tightest fit, breaking ties by list order.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Policy</th><th>Mean wait</th><th>p95 wait</th><th>Finish</th><th>GPU use</th></tr></thead>
+          <tbody id="comparison"></tbody>
+        </table></div>
+      </div>
+      <div class="block">
+        <h2>Where did the jobs go?</h2>
+        <label for="policy">Schedule</label>
+        <select id="policy"><option value="first">First fit</option><option value="best">Best fit</option></select>
+        <div class="scroll"><table>
+          <thead><tr><th>Job</th><th>Host</th><th>GPU</th><th>Start</th><th>End</th><th>Wait</th><th>Fragmented</th></tr></thead>
+          <tbody id="schedule"></tbody>
+        </table></div>
+        <p id="limit"></p>
+        <p>Both runs keep the same arrival order and durations. A blocked job delays all later arrivals. Guaranteed speedups, preemption and multi-host jobs are outside this model.</p>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>
