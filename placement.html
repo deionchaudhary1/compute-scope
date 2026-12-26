@@ -32,28 +32,29 @@ A100,4</textarea>
     </aside>
     <section id="result" aria-live="polite">
       <div class="summary">
-        <small>Queue fragmentation</small>
+        <small>FIFO fragmentation</small>
         <h2 id="pick"></h2>
         <div id="rationale">Minutes when the head job had enough free GPUs of a compatible type across hosts, but could not fit on one.</div>
       </div>
       <div class="block">
         <h2>Placement comparison</h2>
         <p>First fit chooses the first eligible host in list order. Best fit chooses the tightest fit, breaking ties by list order.</p>
+        <p>Backfill checks the next 32 jobs. An arrived job may run on a host the head can never use, or finish by the next release. Durations are assumed known.</p>
         <div class="scroll"><table>
-          <thead><tr><th>Policy</th><th>Mean wait</th><th>p95 wait</th><th>Finish</th><th>GPU use</th></tr></thead>
+          <thead><tr><th>Policy</th><th>Backfilled</th><th>Fragmented</th><th>Mean wait</th><th>p95 wait</th><th>Finish</th><th>GPU use</th></tr></thead>
           <tbody id="comparison"></tbody>
         </table></div>
       </div>
       <div class="block">
         <h2>Where did the jobs go?</h2>
         <label for="policy">Schedule</label>
-        <select id="policy"><option value="first">First fit</option><option value="best">Best fit</option></select>
+        <select id="policy"></select>
         <div class="scroll"><table>
-          <thead><tr><th>Job</th><th>Host</th><th>GPU</th><th>Start</th><th>End</th><th>Wait</th><th>Fragmented</th></tr></thead>
+          <thead><tr><th>Job</th><th>Host</th><th>GPU</th><th>Start</th><th>End</th><th>Wait</th><th>Fragmented</th><th>Ahead of job</th></tr></thead>
           <tbody id="schedule"></tbody>
         </table></div>
         <p id="limit"></p>
-        <p>Both runs keep the same arrival order and durations. A blocked job delays all later arrivals. Guaranteed speedups, preemption and multi-host jobs are outside this model.</p>
+        <p>Rows follow input order. “Ahead of job” identifies the blocked job a backfill passed. Only that head job is protected. Other jobs may wait longer.</p>
       </div>
     </section>
   </div>

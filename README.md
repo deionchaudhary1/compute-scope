@@ -8,7 +8,20 @@ ComputeScope compares buying GPUs, changing queue policy and renting overflow ca
 
 Open [the placement simulator](placement.html) to compare first fit against best fit. Paste up to 256 hosts as `type,gpus` and 20,000 jobs as `submit,minutes,gpus,type`, without headers. Types are exact labels. A job can request `*` for any type. All GPUs for one job must be on the same machine. Export includes each placement, time waiting, and time spent blocked at the front despite sufficient free compatible GPUs spread across hosts.
 
-In the synthetic example, placing the first four-GPU request on the smaller H100 host keeps the eight-GPU host available. First fit strands four free devices on each H100 machine for 29 minutes. Best fit avoids that delay. Neither policy changes arrival order or assumes different runtimes by hardware type. A later job waits behind the head even when a compatible host is available. Utilization covers time zero through the last completion. This experiment is independent of the homogeneous Helios replay and does not establish a production speedup.
+In the synthetic example, placing the first four-GPU request on the smaller H100 host keeps the eight-GPU host available. First fit strands four free devices on each H100 machine for 29 minutes. Best fit avoids that delay. Both FIFO runs keep input order and use identical durations across hardware types. Utilization covers time zero through the last completion. This experiment is independent of the homogeneous Helios replay and does not establish a production speedup.
+
+### Backfill on a mixed fleet
+
+For each placement policy the simulator also tries backfill. When a job is blocked at the front, the scheduler scans the next 32 input positions in order. A later job must already have arrived and fit without splitting. It can use a host that could never fit the blocked request, or it must finish by the next scheduled completion. That completion is the earliest time the head could start. The simulator rechecks on releases and arrivals in the window.
+
+| Demo policy | Backfilled jobs | Mean wait (min) | Finish (min) |
+| --- | ---: | ---: | ---: |
+| First fit | 0 | 20.6 | 52 |
+| First fit with backfill | 3 | 5.8 | 45 |
+| Best fit | 0 | 2.2 | 31 |
+| Best fit with backfill | 0 | 2.2 | 31 |
+
+In the first-fit example, job 3 uses an idle A100 host at minute 2. Job 2 still gets its eight H100s at minute 30. The rule only protects the current head and relies on exact runtimes. Later jobs can wait longer. Fragmentation minutes can also fall simply because backfill consumed free GPUs. Compare wait and finish times alongside fragmentation. Exported rows stay in input order with `aheadOf` recording the protected job number or null.
 
 ## How close is a simulated queue to the real one?
 

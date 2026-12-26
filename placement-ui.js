@@ -2,6 +2,8 @@
 const el = id => document.getElementById(id);
 const format = n => Number(n.toFixed(2)).toLocaleString("en-US");
 let report;
+const policies = {first:"First fit", best:"Best fit", firstFill:"First fit + backfill", bestFill:"Best fit + backfill"};
+for (const [id,label] of Object.entries(policies)) el("policy").add(new Option(label,id));
 function draw(id, rows) {
   const body = el(id);
   body.replaceChildren();
@@ -13,7 +15,7 @@ function draw(id, rows) {
 function schedule() {
   const rows = report.results[el("policy").value].rows;
   draw("schedule", rows.slice(0,100).map(r =>
-    [r.job,r.host,r.type,format(r.start),format(r.end),format(r.wait),format(r.fragmented)]));
+    [r.job,r.host,r.type,format(r.start),format(r.end),format(r.wait),format(r.fragmented),r.aheadOf ?? "—"]));
   el("limit").textContent = rows.length > 100 ? "First 100 jobs shown. Export JSON for all jobs." : "";
 }
 function invalidate() {
@@ -28,10 +30,11 @@ function compare() {
     const fleet = parsePlacement(el("hosts").value, ["type","gpus"]);
     const jobs = parsePlacement(el("jobs").value, ["submit","minutes","gpus","type"]);
     const first = placeJobs(jobs,fleet,"first"), best = placeJobs(jobs,fleet,"best");
-    report = {fleet,jobs,units:"minutes",order:"FIFO",results:{first,best}};
+    const firstFill = placeJobs(jobs,fleet,"first",true), bestFill = placeJobs(jobs,fleet,"best",true);
+    report = {fleet,jobs,units:"minutes",results:{first,best,firstFill,bestFill}};
     el("pick").textContent = format(first.fragmented) + " min first fit · " + format(best.fragmented) + " min best fit";
-    draw("comparison", [first,best].map(r => [
-      r.policy === "first" ? "First fit" : "Best fit",format(r.mean),format(r.p95),
+    draw("comparison", Object.entries(report.results).map(([id,r]) => [
+      policies[id],r.backfilled,format(r.fragmented),format(r.mean),format(r.p95),
       format(r.finish),format(100*r.utilization)+"%"
     ]));
     schedule();
@@ -51,6 +54,7 @@ el("run").onclick = compare;
 el("hosts").oninput = el("jobs").oninput = invalidate;
 el("reset").onclick = () => {
   for (const id of ["hosts","jobs"]) el(id).value = el(id).defaultValue;
+  el("policy").value = "first";
   compare();
 };
 compare();

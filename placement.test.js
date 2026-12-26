@@ -31,14 +31,23 @@ test("20,000 deterministic mixed jobs conserve capacity on each host", () => {
   const input = Array.from({length:20000},(_,i)=>({
     submit:Math.floor(i/5), minutes:1+(i*37)%23, type:["*","H100","A100"][i%3], gpus:1+i%4
   }));
-  for (const policy of ["first","best"]) {
-    const r = placeJobs(input,hosts,policy);
+  for (const policy of ["first","best"]) for (const fill of [false,true]) {
+    const r = placeJobs(input,hosts,policy,fill);
     const events = hosts.map(()=>[]);
     for (const [i,row] of r.rows.entries()) {
       const job = input[i], node = row.host-1;
       assert.ok(job.type==="*" || job.type===hosts[node].type);
       assert.ok(row.wait>=row.fragmented && row.fragmented>=0);
-      assert.ok(!i || row.start>=r.rows[i-1].start);
+      assert.equal(row.job, i+1);
+      assert.ok(row.start>=job.submit);
+      if (!fill) assert.ok(!i || row.start>=r.rows[i-1].start);
+      if (row.aheadOf) {
+        assert.ok(fill && row.aheadOf < row.job);
+        const head = input[row.aheadOf-1];
+        assert.ok(row.start>=head.submit && row.start<r.rows[row.aheadOf-1].start);
+        if ((head.type==="*" || head.type===hosts[node].type) && head.gpus<=hosts[node].gpus)
+          assert.ok(row.end<=r.rows[row.aheadOf-1].start);
+      }
       events[node].push([row.start,job.gpus],[row.end,-job.gpus]);
     }
     events.forEach((list,n)=>{
@@ -50,4 +59,24 @@ test("20,000 deterministic mixed jobs conserve capacity on each host", () => {
       assert.equal(used,0);
     });
   }
+});
+
+test("arrivals during a block can use idle hosts or finish exactly at the release", () => {
+  const input = jobs("0,10,4,H100\n1,4,8,H100\n2,20,4,A100\n3,7,3,H100\n4,30,4,H100\n5,6,1,H100");
+  const result = placeJobs(input,hosts,"first",true);
+  assert.deepEqual(result.rows.map(r=>r.start), [0,10,2,3,4,14]);
+  assert.deepEqual(result.rows.map(r=>r.aheadOf), [null,null,2,2,2,null]);
+  assert.equal(result.backfilled,3);
+  assert.equal(result.headBlocked,13);
+  assert.equal(result.fragmented,2);
+});
+
+test("a wildcard head protects every large enough host and only looks ahead 32 positions", () => {
+  const input = jobs("0,10,4,H100\n1,3,8,*\n2,9,4,H100");
+  assert.equal(placeJobs(input,[hosts[0]],"first",true).backfilled,0);
+  const more = Array.from({length:32},()=>({submit:2,minutes:9,gpus:8,type:"H100"}));
+  const last = {submit:2,minutes:1,gpus:1,type:"A100"};
+  const result = placeJobs([...input.slice(0,2),...more,last],hosts,"first",true);
+  assert.equal(result.rows.at(-1).start,10);
+  assert.equal(result.rows.at(-1).aheadOf,3);
 });
