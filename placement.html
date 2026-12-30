@@ -28,6 +28,7 @@ A100,4</textarea>
 19,12,4,H100</textarea>
       <p>Use * for any type. Sort by arrival. Each job must fit on one host.</p>
       <div class="row"><button id="run">Compare policies</button><button id="reset">Reset</button></div>
+      <button id="tradeoff">Load delay example</button>
       <div id="error" role="alert"></div>
     </aside>
     <section id="result" aria-live="polite">
@@ -46,15 +47,23 @@ A100,4</textarea>
         </table></div>
       </div>
       <div class="block">
-        <h2>Where did the jobs go?</h2>
-        <label for="policy">Schedule</label>
-        <select id="policy"></select>
+        <h2>Who waits longer?</h2>
+        <div class="policy-pair">
+          <label>Baseline<select id="baseline"></select></label>
+          <label>New schedule<select id="policy"></select></label>
+          <label>Show<select id="view">
+            <option value="all">All jobs</option>
+            <option value="delays">Largest delays</option>
+            <option value="savings">Largest savings</option>
+          </select></label>
+        </div>
+        <p id="effects"></p>
         <div class="scroll"><table>
-          <thead><tr><th>Job</th><th>Host</th><th>GPU</th><th>Start</th><th>End</th><th>Wait</th><th>Fragmented</th><th>Ahead of job</th></tr></thead>
+          <thead><tr><th>Job</th><th>Host</th><th>GPU</th><th>Start</th><th>End</th><th>Old wait</th><th>New wait</th><th>Change</th><th>Fragmented</th><th>Ahead of job</th></tr></thead>
           <tbody id="schedule"></tbody>
         </table></div>
         <p id="limit"></p>
-        <p>Rows follow input order. “Ahead of job” identifies the blocked job a backfill passed. Only that head job is protected. Other jobs may wait longer.</p>
+        <p>Positive changes mean a longer wait in minutes. Job numbers follow input order. “Ahead of job” identifies the blocked job a backfill passed. Only that head job is protected.</p>
       </div>
     </section>
   </div>

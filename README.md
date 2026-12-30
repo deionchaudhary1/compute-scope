@@ -88,3 +88,15 @@ The FIFO simulator uses a min-heap of finish times. The backfill simulator maint
 Each replay starts empty. Local use is allocated GPU time divided by GPU capacity over the whole replay, including idle periods. This is an allocation measure, independent of processor activity. A local job that cannot fit makes that option infeasible.
 
 Overflow immediately assigns any job that cannot start locally to unlimited cloud capacity. Startup delay counts toward queue time but is unbilled. Runtime is unchanged. The lowest cost feasible option satisfying the nearest-rank p95 wait target wins. If none qualifies, the app says so. Costs exclude existing capital, idle power, transfers, lead times and administrative overhead.
+
+### Find jobs that wait longer
+
+In [Mixed GPU fleets](placement.html), select any baseline and candidate schedule.
+The signed change is new wait minus baseline wait, in minutes. The delay and savings
+filters rank jobs by absolute change before taking the top 100. Summary counts and
+the JSON export include every job. The export's `comparison` records both policies,
+per-job changes, total minutes saved and added, and the first maximum delay in
+input order (null for no delays). Times are compared before display rounding.
+
+Try the [five-job walkthrough](LEARNING.md) to see why protecting the current head
+doesn't guarantee a shorter wait for everyone.

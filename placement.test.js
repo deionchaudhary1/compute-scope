@@ -1,8 +1,23 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {placeJobs, parsePlacement} = require("./placement");
+const {placeJobs, parsePlacement, compareWaits} = require("./placement");
 const hosts = parsePlacement("H100,8\nH100,4\nA100,4", ["type","gpus"]);
 const jobs = s => parsePlacement(s, ["submit","minutes","gpus","type"]);
+
+test("a better average can hide a delay even with a protected head", () => {
+  const fleet = hosts.slice(1);
+  const input = jobs("0,10,4,H100\n0,9,1,A100\n1,5,4,H100\n2,1,4,A100\n3,11,3,A100");
+  const a = placeJobs(input,fleet,"first"), b = placeJobs(input,fleet,"first",true);
+  const diff = compareWaits(a.rows,b.rows);
+  assert.ok(b.mean < a.mean);
+  assert.deepEqual(diff.changes.map(c=>c.delta),[0,0,0,4,-8]);
+  assert.deepEqual([diff.faster,diff.unchanged,diff.slower,diff.saved,diff.added],[1,3,1,8,4]);
+  assert.deepEqual(diff.worst,{job:4,before:8,after:12,delta:4});
+  assert.equal(compareWaits(a.rows,a.rows).worst,null);
+  assert.equal(compareWaits(b.rows,a.rows).worst.job,5);
+  assert.throws(()=>compareWaits(a.rows,[]));
+  assert.throws(()=>compareWaits(a.rows,b.rows.slice().reverse()));
+});
 
 test("preserving an eight-GPU host avoids fragmentation and head blocking", () => {
   const input = jobs("0,30,4,H100\n1,15,8,H100\n2,20,4,A100");

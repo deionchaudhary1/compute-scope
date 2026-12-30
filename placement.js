@@ -118,4 +118,26 @@ function parsePlacement(text, fields) {
     return Object.fromEntries(fields.map((key,i) => [key,key === "type" ? parts[i] : Number(parts[i])]));
   });
 }
-if (typeof module !== "undefined") module.exports = {placeJobs, parsePlacement};
+// Both simulations retain the original row number even if arrivals are tied.
+function compareWaits(before, after) {
+  if (!before.length || before.length !== after.length) throw Error("Schedules must cover the same jobs");
+  let faster = 0, slower = 0, worst = null, saved = 0, added = 0;
+  const changes = before.map((row, i) => {
+    const next = after[i];
+    if (row.job !== i+1 || next.job !== row.job || !Number.isFinite(row.wait) || !Number.isFinite(next.wait))
+      throw Error("Expected finite waits in input order");
+    const delta = next.wait - row.wait;
+    const change = {job:row.job, before:row.wait, after:next.wait, delta};
+    if (delta > 0) {
+      slower++;
+      added += delta;
+      if (!worst || delta > worst.delta) worst = change;
+    } else if (delta < 0) {
+      faster++;
+      saved -= delta;
+    }
+    return change;
+  });
+  return {faster, slower, unchanged:before.length-faster-slower, worst, saved, added, changes};
+}
+if (typeof module !== "undefined") module.exports = {placeJobs, parsePlacement, compareWaits};
