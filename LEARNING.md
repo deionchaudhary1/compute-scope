@@ -10,3 +10,12 @@
 **Read in order.** Trace the eligibility test in [placement.js](placement.js), the two event times in the scheduling loop, then the row pairing in `compareWaits`. Find the capacity sweep in [placement.test.js](placement.test.js). Run `node --test placement.test.js`.
 
 **Try it yourself.** Write a case where a wildcard job takes the wrong host. Compare host selection while holding admission order fixed. Explain why the input position identifies a job even when two arrival times are identical, and why this simulation cannot establish measured production savings.
+
+## Which host can go offline?
+
+1. Click **Reset**. Keep **First fit + backfill** as the new schedule. For each host, cross it out and list jobs that cannot fit anywhere. Do eight GPUs split between two hosts help job 2?
+2. Click **Test host outages**. Losing host 1 strands job 2. Losing host 3 strands job 3. Removing host 2 leaves every request feasible. Compare the two time changes for this row.
+3. In the exported JSON, inspect `outages.rows[1].worst`. Job 5 waits 26 extra minutes, but job 2 still has the longest wait at 29. With five jobs, the nearest-rank p95 is the maximum. The finish time moves by only 12 minutes because other work overlaps.
+4. Append another `A100,4` host. Compare again and repeat the test. Predict which outages are still infeasible. Find the duplicate-host shortcut in [hostOutages](placement.js) and explain why the [wildcard test](placement.test.js) requires a separate replay for nonadjacent copies.
+
+For a maintenance recommendation, state a deadline and a per-job tolerance. Would your answer change if a host were removed halfway through an active job? Identify the missing restart assumptions.

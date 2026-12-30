@@ -100,3 +100,20 @@ input order (null for no delays). Times are compared before display rounding.
 
 Try the [five-job walkthrough](LEARNING.md) to see why protecting the current head
 doesn't guarantee a shorter wait for everyone.
+
+### Test host outages
+
+Select a **New schedule** and click **Test host outages**. Each run removes one
+host before any jobs arrive and keeps the remaining hosts in input order. The
+reference is the selected schedule on the full fleet. A job that can never fit
+makes the whole run infeasible. Its row reports the number of such jobs and the
+first affected input position. Feasible runs show changes in p95 wait and finish
+time, the count of slower jobs and the largest individual delay.
+
+The export includes `outages.policy` and one summary per original host in
+`outages.rows` only after a complete sweep. Changing the schedule or inputs clears
+it. The browser uses a worker over HTTP(S). Opening the HTML directly yields
+between replays, so cancellation may wait for one simulation. Adjacent identical
+hosts share a replay. A mixed fleet can require up to 256 separate simulations.
+This models planned unavailability before submission. Running jobs never migrate
+or restart. See the [outage lab](LEARNING.md#which-host-can-go-offline).

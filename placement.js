@@ -140,4 +140,37 @@ function compareWaits(before, after) {
   });
   return {faster, slower, unchanged:before.length-faster-slower, worst, saved, added, changes};
 }
-if (typeof module !== "undefined") module.exports = {placeJobs, parsePlacement, compareWaits};
+// Replay the selected, already validated schedule with each host absent from time zero.
+function* hostOutages(jobs, fleet, base) {
+  let previous;
+  for (const [i, host] of fleet.entries()) {
+    // Removing either of two consecutive identical hosts leaves the same ordered fleet.
+    // Non-adjacent duplicates can change tie breaking and must be simulated separately.
+    if (i && host.type === fleet[i-1].type && host.gpus === fleet[i-1].gpus) {
+      yield {...previous, host:i+1};
+      continue;
+    }
+    const remaining = fleet.filter((_,j) => j !== i);
+    const largest = new Map();
+    for (const node of remaining) {
+      for (const key of [node.type,"*"])
+        largest.set(key,Math.max(largest.get(key) || 0,node.gpus));
+    }
+    const row = {host:i+1,blocked:0,firstBlocked:null};
+    for (const [j,job] of jobs.entries()) {
+      if (job.gpus > (largest.get(job.type) || 0)) {
+        row.blocked++;
+        row.firstBlocked ??= j+1;
+      }
+    }
+    if (!row.blocked) {
+      const replay = placeJobs(jobs,remaining,base.policy,base.order === "backfill");
+      const {slower,worst} = compareWaits(base.rows,replay.rows);
+      Object.assign(row,{p95:replay.p95,p95Delta:replay.p95-base.p95,
+        finish:replay.finish,finishDelta:replay.finish-base.finish,slower,worst});
+    }
+    previous = row;
+    yield row;
+  }
+}
+if (typeof module !== "undefined") module.exports = {placeJobs, parsePlacement, compareWaits, hostOutages};

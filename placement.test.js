@@ -1,6 +1,6 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {placeJobs, parsePlacement, compareWaits} = require("./placement");
+const {placeJobs, parsePlacement, compareWaits, hostOutages} = require("./placement");
 const hosts = parsePlacement("H100,8\nH100,4\nA100,4", ["type","gpus"]);
 const jobs = s => parsePlacement(s, ["submit","minutes","gpus","type"]);
 
@@ -94,4 +94,57 @@ test("a wildcard head protects every large enough host and only looks ahead 32 p
   const result = placeJobs([...input.slice(0,2),...more,last],hosts,"first",true);
   assert.equal(result.rows.at(-1).start,10);
   assert.equal(result.rows.at(-1).aheadOf,3);
+});
+
+test("outages preserve host numbers and distinguish missing capacity from delay", () => {
+  const input = jobs("0,30,4,H100\n1,15,8,H100\n2,20,4,A100\n5,10,2,*\n19,12,4,H100");
+  for (const policy of ["first","best"]) for (const fill of [false,true]) {
+    const base = placeJobs(input,hosts,policy,fill);
+    const result = [...hostOutages(input,hosts,base)];
+    assert.deepEqual(result.map(r=>[r.host,r.blocked,r.firstBlocked]),[[1,1,2],[2,0,null],[3,1,3]]);
+    assert.equal(result[0].p95,undefined);
+    const replay = placeJobs(input,[hosts[0],hosts[2]],policy,fill);
+    const changes = compareWaits(base.rows,replay.rows);
+    assert.deepEqual(result[1],{host:2,blocked:0,firstBlocked:null,p95:replay.p95,
+      p95Delta:replay.p95-base.p95,finish:replay.finish,finishDelta:replay.finish-base.finish,
+      slower:changes.slower,worst:changes.worst});
+  }
+});
+
+test("one host and wildcard jobs count every impossible placement", () => {
+  const input = jobs("0,1,8,*\n0,1,4,*\n1,1,8,H100");
+  const single = hosts.slice(0,1);
+  assert.deepEqual([...hostOutages(input,single,placeJobs(input,single,"best"))],
+    [{host:1,blocked:3,firstBlocked:1}]);
+  const [first] = hostOutages(input,hosts,placeJobs(input,hosts,"first"));
+  assert.equal(first.blocked,2);
+});
+
+test("adjacent identical hosts have equal summaries with distinct identities", () => {
+  const fleet = [hosts[1],hosts[1],hosts[1]];
+  const input = jobs("0,10,4,*\n0,3,4,*\n0,2,4,*");
+  const result = [...hostOutages(input,fleet,placeJobs(input,fleet,"first"))];
+  assert.deepEqual(result.map(r=>r.host),[1,2,3]);
+  for (const row of result) {
+    assert.equal(row.worst.job,3);
+    assert.equal(row.p95Delta,3);
+    assert.equal(row.finishDelta,0);
+  }
+});
+
+test("separated duplicate hosts can change wildcard tie breaking", () => {
+  const fleet = [hosts[1],hosts[2],hosts[1]];
+  const input = jobs("0,10,4,*\n0,3,4,H100");
+  const rows = [...hostOutages(input,fleet,placeJobs(input,fleet,"first"))];
+  assert.equal(rows[0].slower,0);
+  assert.equal(rows[2].worst.delta,10);
+});
+
+test("full input limits return one compact summary per identical host", () => {
+  const fleet = Array(256).fill(hosts[0]);
+  const input = Array.from({length:20000},(_,submit)=>({submit,minutes:10,gpus:1,type:"*"}));
+  const results = [...hostOutages(input,fleet,placeJobs(input,fleet,"best",true))];
+  assert.equal(results.length,256);
+  assert.equal(results.at(-1).host,256);
+  assert.ok(results.every(row=>row.slower === 0 && !("rows" in row) && !("changes" in row)));
 });

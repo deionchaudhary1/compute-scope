@@ -36,7 +36,77 @@ function schedule() {
   el("limit").textContent = !visible.length ? "No jobs match this filter." :
     visible.length > 100 ? "Showing 100 of " + visible.length + " matching jobs. Export JSON for all jobs." : "";
 }
+let activeRun;
+function stopOutages(message = "") {
+  activeRun?.worker?.terminate();
+  clearTimeout(activeRun?.timer);
+  activeRun = null;
+  if (report) delete report.outages;
+  el("outages").disabled = false;
+  el("cancel").hidden = true;
+  el("outageTable").hidden = true;
+  el("progress").textContent = message;
+}
+
+function testOutages() {
+  stopOutages();
+  const policy = el("policy").value;
+  const {jobs,fleet} = report;
+  const base = report.results[policy];
+  const run = activeRun = {rows:[]};
+  const progress = () => {
+    el("progress").textContent = policies[policy] + " · " + run.rows.length + " of " + fleet.length + " hosts tested";
+  };
+  el("outages").disabled = true;
+  el("cancel").hidden = false;
+  progress();
+  function receive(row) {
+    if (run !== activeRun) return;
+    run.rows.push(row);
+    progress();
+    if (run.rows.length < fleet.length) return;
+    const blocked = run.rows.filter(r => r.blocked).length;
+    stopOutages(policies[policy] + " · " + blocked + " of " + fleet.length + " outages leave jobs without a compatible host.");
+    report.outages = {policy,rows:run.rows};
+    const signed = n => (n > 0 ? "+" : "") + format(n);
+    draw("outageRows",run.rows.map(r => {
+      const host = fleet[r.host-1];
+      const label = "#" + r.host + " · " + host.gpus + " × " + host.type;
+      if (r.blocked) return [label,r.blocked + " cannot fit (first job " + r.firstBlocked + ")","—","—","—","—"];
+      return [label,"All fit",signed(r.p95Delta),signed(r.finishDelta),r.slower,
+        r.worst ? "Job " + r.worst.job + " (" + signed(r.worst.delta) + ")" : "—"];
+    }));
+    el("outageTable").hidden = false;
+  }
+  // Local files may not start workers. Yield to the browser between host replays.
+  function localReplay() {
+    const scenarios = hostOutages(jobs,fleet,base);
+    function step() {
+      if (run !== activeRun) return;
+      try {
+        receive(scenarios.next().value);
+        if (run === activeRun) run.timer = setTimeout(step,0);
+      } catch (error) { stopOutages(error.message); }
+    }
+    run.timer = setTimeout(step,0);
+  }
+  if (location.protocol === "file:" || typeof Worker === "undefined") return localReplay();
+  try {
+    run.worker = new Worker("outage-worker.js");
+    run.worker.onmessage = event => receive(event.data);
+    run.worker.onerror = () => {
+      if (run === activeRun) stopOutages("Outage simulation failed. Check the worker and retry.");
+    };
+    run.worker.postMessage({jobs,fleet,base});
+  } catch {
+    run.worker?.terminate();
+    localReplay();
+  }
+}
+el("outages").onclick = testOutages;
+el("cancel").onclick = () => stopOutages("Test cancelled. No partial results exported.");
 function invalidate() {
+  stopOutages();
   report = null;
   el("result").hidden = true;
   el("export").disabled = true;
@@ -67,7 +137,8 @@ el("export").onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href),1000);
 };
-el("policy").onchange = el("baseline").onchange = el("view").onchange = schedule;
+el("policy").onchange = () => { stopOutages(); schedule(); };
+el("baseline").onchange = el("view").onchange = schedule;
 el("run").onclick = compare;
 el("hosts").oninput = el("jobs").oninput = invalidate;
 el("reset").onclick = () => {

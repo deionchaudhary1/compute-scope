@@ -65,6 +65,19 @@ A100,4</textarea>
         <p id="limit"></p>
         <p>Positive changes mean a longer wait in minutes. Job numbers follow input order. “Ahead of job” identifies the blocked job a backfill passed. Only that head job is protected.</p>
       </div>
+      <div class="block">
+        <h2>Can the fleet lose a host?</h2>
+        <p>Remove one host at a time before the first arrival. Compare each run with the full fleet using the same new schedule. All time changes are in minutes.</p>
+        <div class="row">
+          <button id="outages">Test host outages</button>
+          <button id="cancel" hidden>Cancel</button>
+        </div>
+        <p id="progress" role="status"></p>
+        <div class="scroll" id="outageTable" hidden><table>
+          <thead><tr><th>Missing host</th><th>Placement</th><th>p95 change</th><th>Finish change</th><th>Slower jobs</th><th>Largest delay</th></tr></thead>
+          <tbody id="outageRows"></tbody>
+        </table></div>
+      </div>
     </section>
   </div>
 </main>
